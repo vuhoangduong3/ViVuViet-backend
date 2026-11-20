@@ -15,6 +15,7 @@ import com.example.Vi_vu_Viet.dto.Request.Trip.UpdateTripProgressRequest;
 import com.example.Vi_vu_Viet.dto.Response.BaseResponse;
 import com.example.Vi_vu_Viet.dto.Response.Booking.TicketResponse;
 import com.example.Vi_vu_Viet.dto.Response.Trip.DriverProfileResponse;
+import com.example.Vi_vu_Viet.dto.Response.Trip.DriverTripDetailResponse;
 import com.example.Vi_vu_Viet.dto.Response.Trip.DriverTripResponse;
 import com.example.Vi_vu_Viet.dto.Response.Trip.TripIncidentResponse;
 import com.example.Vi_vu_Viet.dto.Response.Trip.VehicleResponse;
@@ -85,7 +86,7 @@ public class DriverController {
 
     @Operation(summary = "Chi tiết chuyến, tuyến, xe và hành khách")
     @GetMapping("/driver/trips/{trip_id}")
-    public BaseResponse<DriverTripResponse> getDriverTrip(
+    public BaseResponse<DriverTripDetailResponse> getDriverTrip(
             @PathVariable("trip_id") UUID tripId,
             @Parameter(hidden = true) @AuthenticationPrincipal UserAccount driver
     ) {

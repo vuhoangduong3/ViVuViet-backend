@@ -12,6 +12,7 @@ import com.example.Vi_vu_Viet.dto.Request.Trip.UpdateTripProgressRequest;
 import com.example.Vi_vu_Viet.dto.Response.BaseResponse;
 import com.example.Vi_vu_Viet.dto.Response.Booking.TicketResponse;
 import com.example.Vi_vu_Viet.dto.Response.Trip.DriverProfileResponse;
+import com.example.Vi_vu_Viet.dto.Response.Trip.DriverTripDetailResponse;
 import com.example.Vi_vu_Viet.dto.Response.Trip.DriverTripResponse;
 import com.example.Vi_vu_Viet.dto.Response.Trip.TripIncidentResponse;
 import com.example.Vi_vu_Viet.dto.Response.Trip.VehicleResponse;
@@ -28,7 +29,7 @@ public interface DriverService {
 
     BaseResponse<List<DriverTripResponse>> getDriverTrips(UUID userId, LocalDate from, LocalDate to, TripStatus status);
 
-    BaseResponse<DriverTripResponse> getDriverTrip(UUID userId, UUID tripId);
+    BaseResponse<DriverTripDetailResponse> getDriverTrip(UUID userId, UUID tripId);
 
     BaseResponse<DriverTripResponse> acceptTrip(UUID userId, UUID tripId);
 

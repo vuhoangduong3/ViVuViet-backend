@@ -1,8 +1,10 @@
 package com.example.Vi_vu_Viet.Service.Trip.Implement;
 
+import com.example.Vi_vu_Viet.Entity.Trip.Area;
 import com.example.Vi_vu_Viet.Entity.Trip.Booking;
 import com.example.Vi_vu_Viet.Entity.Trip.CompanyMember;
 import com.example.Vi_vu_Viet.Entity.Trip.DriverProfile;
+import com.example.Vi_vu_Viet.Entity.Trip.Route;
 import com.example.Vi_vu_Viet.Entity.Trip.Trip;
 import com.example.Vi_vu_Viet.Entity.Trip.TripAssignment;
 import com.example.Vi_vu_Viet.Entity.Trip.TripIncident;
@@ -36,6 +38,7 @@ import com.example.Vi_vu_Viet.dto.Request.Trip.UpdateTripProgressRequest;
 import com.example.Vi_vu_Viet.dto.Response.BaseResponse;
 import com.example.Vi_vu_Viet.dto.Response.Booking.TicketResponse;
 import com.example.Vi_vu_Viet.dto.Response.Trip.DriverProfileResponse;
+import com.example.Vi_vu_Viet.dto.Response.Trip.DriverTripDetailResponse;
 import com.example.Vi_vu_Viet.dto.Response.Trip.DriverTripResponse;
 import com.example.Vi_vu_Viet.dto.Response.Trip.TripIncidentResponse;
 import com.example.Vi_vu_Viet.dto.Response.Trip.TripResponse;
@@ -48,6 +51,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -132,9 +136,22 @@ public class DriverServiceImpl implements DriverService {
 
     @Override
     @Transactional
-    public BaseResponse<DriverTripResponse> getDriverTrip(UUID userId, UUID tripId) {
+    public BaseResponse<DriverTripDetailResponse> getDriverTrip(UUID userId, UUID tripId) {
         TripAssignment assignment = findDriverTrip(userId, tripId);
-        return success(toDriverTripResponse(assignment, true));
+        Trip trip = assignment.getTrip_id();
+        Route route = trip.getRoute_id();
+        DriverTripDetailResponse response = new DriverTripDetailResponse();
+        populateDriverTripResponse(assignment, true, response);
+        response.setExpectedRevenue(response.getPassengers().stream().mapToLong(TicketResponse::getFareAmount).sum());
+        response.setDistanceKm(route.getDistance_km());
+        if (trip.getDeparture_at() != null && trip.getExpected_arrival_at() != null) {
+            response.setDurationMinutes(Duration.between(trip.getDeparture_at(), trip.getExpected_arrival_at()).toMinutes());
+        } else if (route.getDuration_minutes() != null) {
+            response.setDurationMinutes(route.getDuration_minutes().longValue());
+        }
+        response.setOriginProvince(provinceName(route.getOrigin_area_id()));
+        response.setDestinationProvince(provinceName(route.getDestination_area_id()));
+        return success(response);
     }
 
     @Override
@@ -395,19 +412,34 @@ public class DriverServiceImpl implements DriverService {
 
     private DriverTripResponse toDriverTripResponse(TripAssignment assignment, boolean includePassengers) {
         DriverTripResponse response = new DriverTripResponse();
+        populateDriverTripResponse(assignment, includePassengers, response);
+        return response;
+    }
+
+    private void populateDriverTripResponse(TripAssignment assignment, boolean includePassengers,
+                                            DriverTripResponse response) {
         response.setTrip(tripResponseMapper.toTripResponse(assignment.getTrip_id()));
         response.setVehicle(toVehicleResponse(assignment.getVehicle_id()));
-        response.setPassengerCount(ticketRepository.countConfirmedByTripId(assignment.getTrip_id().getId()));
         response.setAssignmentStatus(assignment.getAssignment_status() == null
                 ? DriverAssignmentStatus.ASSIGNED : assignment.getAssignment_status());
         response.setAcceptedAt(assignment.getAccepted_at());
         response.setRejectionReason(assignment.getRejection_reason());
+        UUID tripId = assignment.getTrip_id().getId();
         if (includePassengers) {
-            response.setPassengers(ticketRepository.findAllActiveByTripId(assignment.getTrip_id().getId(),
-                            List.of(TicketStatus.CONFIRMED)).stream()
-                    .map(this::toTicketResponse).toList());
+            List<TicketResponse> passengers = ticketRepository.findAllActiveByTripId(tripId, List.of(TicketStatus.CONFIRMED))
+                    .stream().map(this::toTicketResponse).toList();
+            response.setPassengers(passengers);
+            response.setPassengerCount(passengers.size());
+        } else {
+            response.setPassengerCount(ticketRepository.countConfirmedByTripId(tripId));
         }
-        return response;
+    }
+
+    private String provinceName(Area area) {
+        while (area.getParent_id() != null && !"PROVINCE".equalsIgnoreCase(area.getType())) {
+            area = area.getParent_id();
+        }
+        return area.getName();
     }
 
     private DriverProfileResponse emptyDriverProfile(CompanyMember membership) {
